@@ -1,0 +1,2 @@
+# Ordered list of our patches, applied on top of the pinned upstream.
+# A line is a path under patches/: a .patch (git apply) or a .py script run inside the source tree.

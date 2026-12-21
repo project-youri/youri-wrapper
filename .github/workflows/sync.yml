@@ -1,0 +1,34 @@
+name: Weekly update
+
+# Mondays: moves the UPSTREAM pin to the newest commit of the tracked branch and starts a build.
+# If upstream has nothing new, nothing is committed and nothing is built.
+on:
+  schedule:
+    - cron: "0 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Move the pin
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          out="$(bash scripts/sync_upstream.sh)"
+          echo "$out"
+          case "$out" in
+            changed*) ;;
+            *) echo "Nothing new upstream; no update."; exit 0 ;;
+          esac
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git commit -am "sync: move upstream pin"
+          git pull --rebase origin main
+          git push origin main
+          gh workflow run build.yml --ref main

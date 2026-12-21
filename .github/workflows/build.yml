@@ -1,0 +1,44 @@
+name: Build wrapper
+
+on:
+  push:
+    branches: [main]
+    paths: ["UPSTREAM", "build.sh", "appns/**", "patches/**", "scripts/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wrapper-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build cmake python3-pip glslang-tools zip unzip pkg-config bison flex spirv-tools
+          pip install --break-system-packages "meson>=1.7" mako packaging pyyaml
+      - uses: nttld/setup-ndk@v1
+        id: ndk
+        with:
+          ndk-version: r29
+      - name: Build
+        env:
+          ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+        run: bash build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: youri-wrapper
+          path: out/
+      - name: Publish nightly
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view nightly >/dev/null 2>&1 || gh release create nightly --title nightly --notes "Latest build of the wrapper."
+          gh release upload nightly out/youri-wrapper.zip out/youri-wrapper.build.json --clobber
