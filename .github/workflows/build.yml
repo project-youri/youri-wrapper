@@ -5,6 +5,11 @@ on:
     branches: [main]
     paths: ["UPSTREAM", "build.sh", "appns/**", "patches/**", "scripts/**"]
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish to the nightly release (true or false)
+        required: false
+        default: "false"
 
 permissions:
   contents: write
@@ -37,7 +42,7 @@ jobs:
           name: youri-wrapper
           path: out/
       - name: Publish nightly
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.publish == 'true')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

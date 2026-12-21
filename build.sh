@@ -81,10 +81,11 @@ cpp_link_args = ['-Wl,--allow-shlib-undefined',
                  '-L' + ndk_home + '/toolchains/llvm/prebuilt/linux-x86_64/lib/clang/$CLANG_VER/lib/linux/aarch64']
 EOF
 
-# Options from the upstream Dockerfile/build script (wrapper-bionic).
+# Options from the wrapper-bionic build script. android-strict must stay off: with it Mesa hides VK_KHR_surface,
+# VK_KHR_android_surface and VK_KHR_swapchain from apps that load the wrapper directly, so DXVK cannot start.
 meson setup "$WORK/build" "$WORK/src" --cross-file "$CROSS" \
   -Dbuildtype=release -Dcpp_rtti=false -Dgbm=disabled -Dopengl=false \
-  -Dllvm=disabled -Dshared-llvm=disabled -Dplatforms=android \
+  -Dllvm=disabled -Dshared-llvm=disabled -Dplatforms=android -Dandroid-strict=false \
   -Dgallium-drivers= -Dxmlconfig=disabled -Dvulkan-drivers=wrapper
 
 ninja -C "$WORK/build" src/vulkan/wrapper/libvulkan_wrapper.so

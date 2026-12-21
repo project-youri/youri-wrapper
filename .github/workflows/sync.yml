@@ -31,4 +31,4 @@ jobs:
           git commit -am "sync: move upstream pin"
           git pull --rebase origin main
           git push origin main
-          gh workflow run build.yml --ref main
+          gh workflow run build.yml --ref main -f publish=true
