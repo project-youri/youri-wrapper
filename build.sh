@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build the Vulkan wrapper for Android (Bionic) from the upstream pinned in UPSTREAM, plus our patch
-# series. The Bionic shims (libdrm/xcb headers, stubs, .pc files) come from wrapper-bionic as shims.zip.
-# Needs: Linux, Android NDK (ANDROID_NDK_HOME), meson >= 1.7, ninja, python3, unzip, zip.
+# series. The Bionic shims (libdrm/xcb headers, stubs, .pc files) come from a pinned Mesa archive.
+# Needs: Linux, Android NDK (ANDROID_NDK_HOME), meson >= 1.7, ninja, python3, curl, unzip, zip.
 # Output: out/youri-wrapper.zip and out/youri-wrapper.build.json (fixed names).
 set -euo pipefail
 
@@ -25,14 +25,14 @@ FULL_REF="$(git -C "$WORK/src" rev-parse HEAD)"
 # Our patch series on top of the pinned upstream (see patches/series).
 bash "$ROOT/scripts/apply_patches.sh" "$WORK/src" "$HERE/patches"
 
-# wrapper-bionic ships the Bionic shims (libdrm/xcb headers, stubs, .pc files) as shims.zip.
-# The other candidates do not carry it, so take the one from wrapper-bionic.
-SHIMS_ZIP="$WORK/src/shims.zip"
-if [ ! -f "$SHIMS_ZIP" ]; then
-  git clone --depth 1 --quiet https://github.com/amphora-build/wrapper-bionic.git "$WORK/shims-src"
-  SHIMS_ZIP="$WORK/shims-src/shims.zip"
-fi
-[ -f "$SHIMS_ZIP" ] || { echo "wrapper: shims.zip not found" >&2; exit 1; }
+# Fetch shims from a fixed commit because the former wrapper-bionic repository is unavailable.
+SHIMS_ZIP="$WORK/shims.zip"
+SHIMS_URL="https://raw.githubusercontent.com/leegao/mesa-26.2/76f1adace887e383ec5c066cbb97f6c3647aae08/shims.zip"
+SHIMS_SHA256="e9c4558e220e5eaea8eede5079a7fbd0da354afaf32e80f815e36f90827eea95"
+curl --fail --location --silent --show-error "$SHIMS_URL" --output "$SHIMS_ZIP"
+printf '%s  %s\n' "$SHIMS_SHA256" "$SHIMS_ZIP" | sha256sum --check --status \
+  || { echo "wrapper: shims.zip checksum mismatch" >&2; exit 1; }
+unzip -tq "$SHIMS_ZIP"
 unzip -q "$SHIMS_ZIP" -d "$WORK"
 
 CLANG_DIR="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/lib/clang"
