@@ -1,0 +1,153 @@
+diff --git a/src/vulkan/wrapper/wrapper_device.c b/src/vulkan/wrapper/wrapper_device.c
+index b1a9c4c..db350fe 100644
+--- a/src/vulkan/wrapper/wrapper_device.c
++++ b/src/vulkan/wrapper/wrapper_device.c
+@@ -82,8 +82,10 @@ wrapper_filter_enabled_extensions(const struct wrapper_device *device,
+       if (!device->physical->base_supported_extensions.extensions[idx])
+          continue;
+ 
++#ifndef VK_USE_PLATFORM_ANDROID_KHR
+       if (wrapper_device_extensions.extensions[idx])
+          continue;
++#endif
+ 
+       if (wrapper_filter_extensions.extensions[idx])
+          continue;
+@@ -113,7 +115,9 @@ wrapper_append_required_extensions(const struct vk_device *device,
+    REQUIRED_EXTENSION(KHR_maintenance1)
+    REQUIRED_EXTENSION(KHR_maintenance2)
+    REQUIRED_EXTENSION(KHR_image_format_list)
++#ifndef VK_USE_PLATFORM_ANDROID_KHR
+    REQUIRED_EXTENSION(KHR_swapchain);
++#endif
+    REQUIRED_EXTENSION(KHR_timeline_semaphore);
+    REQUIRED_EXTENSION(EXT_external_memory_host);
+    REQUIRED_EXTENSION(EXT_external_memory_dma_buf);
+@@ -277,8 +281,10 @@ wrapper_CreateDevice(VkPhysicalDevice physicalDevice,
+ 
+    vk_device_dispatch_table_from_entrypoints(
+       &dispatch_table, &wrapper_device_entrypoints, true);
++#ifndef VK_USE_PLATFORM_ANDROID_KHR
+    vk_device_dispatch_table_from_entrypoints(
+       &dispatch_table, &wsi_device_entrypoints, false);
++#endif
+    vk_device_dispatch_table_from_entrypoints(
+       &dispatch_table, &wrapper_device_trampolines, false);
+ 
+diff --git a/src/vulkan/wrapper/wrapper_instance.c b/src/vulkan/wrapper/wrapper_instance.c
+index cf6838f..c5b897f 100644
+--- a/src/vulkan/wrapper/wrapper_instance.c
++++ b/src/vulkan/wrapper/wrapper_instance.c
+@@ -175,7 +175,12 @@ static VkResult wrapper_vulkan_init()
+    if (!supported_instance_extensions)
+       return VK_ERROR_OUT_OF_HOST_MEMORY;
+ 
++#ifdef VK_USE_PLATFORM_ANDROID_KHR
++   /* The system loader implements the surface extensions: offer only what it has. */
++   memset(supported_instance_extensions, 0, sizeof(*supported_instance_extensions));
++#else
+    *supported_instance_extensions = wrapper_instance_extensions;
++#endif
+ 
+    for(int i = 0; i < prop_count; i++) {
+       int idx;
+@@ -230,7 +235,8 @@ set_wrapper_required_extensions(const struct vk_instance *instance,
+    uint32_t count = *enable_extension_count;
+ #define REQUIRED_EXTENSION(name) \
+    assert (count < VK_INSTANCE_EXTENSION_COUNT); \
+-   if (supported_instance_extensions->name) { \
++   if (supported_instance_extensions->name && \
++       !instance->enabled_extensions.name) { \
+       enable_extensions[count++] = "VK_" #name; \
+    }
+    REQUIRED_EXTENSION(KHR_get_physical_device_properties2);
+@@ -266,8 +272,10 @@ wrapper_CreateInstance(const VkInstanceCreateInfo *pCreateInfo,
+ 
+    vk_instance_dispatch_table_from_entrypoints(
+       &dispatch_table, &wrapper_instance_entrypoints, true);
++#ifndef VK_USE_PLATFORM_ANDROID_KHR
+    vk_instance_dispatch_table_from_entrypoints(
+       &dispatch_table, &wsi_instance_entrypoints, false);
++#endif
+ 
+    result = vk_instance_init(&instance->vk, supported_instance_extensions,
+                              &dispatch_table, pCreateInfo,
+@@ -282,9 +290,11 @@ wrapper_CreateInstance(const VkInstanceCreateInfo *pCreateInfo,
+    instance->vk.physical_devices.enumerate = enumerate_physical_device;
+    instance->vk.physical_devices.destroy = destroy_physical_device;
+ 
+-   for (int idx = 0; idx < pCreateInfo->enabledExtensionCount; idx++) {
++   for (int idx = 0; idx < VK_INSTANCE_EXTENSION_COUNT; idx++) {
++#ifndef VK_USE_PLATFORM_ANDROID_KHR
+       if (wrapper_instance_extensions.extensions[idx])
+          continue;
++#endif
+ 
+       if (!instance->vk.enabled_extensions.extensions[idx])
+          continue;
+@@ -400,3 +410,35 @@ vk_icdGetInstanceProcAddr(VkInstance instance,
+ {
+    return wrapper_GetInstanceProcAddr(instance, pName);
+ }
++
++#ifdef VK_USE_PLATFORM_ANDROID_KHR
++/* Surfaces and swapchains belong to the system loader, which presents to the
++ * ANativeWindow without copies. Handles pass through unchanged. */
++VKAPI_ATTR VkResult VKAPI_CALL
++wrapper_CreateAndroidSurfaceKHR(VkInstance _instance,
++                                const VkAndroidSurfaceCreateInfoKHR *pCreateInfo,
++                                const VkAllocationCallbacks *pAllocator,
++                                VkSurfaceKHR *pSurface)
++{
++   VK_FROM_HANDLE(wrapper_instance, instance, _instance);
++
++   if (!instance->dispatch_table.CreateAndroidSurfaceKHR)
++      return VK_ERROR_EXTENSION_NOT_PRESENT;
++
++   VkResult result = instance->dispatch_table.CreateAndroidSurfaceKHR(
++      instance->dispatch_handle, pCreateInfo, pAllocator, pSurface);
++   fprintf(stderr, "wrapper: vkCreateAndroidSurfaceKHR returned %d\n", result);
++   return result;
++}
++
++VKAPI_ATTR void VKAPI_CALL
++wrapper_DestroySurfaceKHR(VkInstance _instance, VkSurfaceKHR surface,
++                          const VkAllocationCallbacks *pAllocator)
++{
++   VK_FROM_HANDLE(wrapper_instance, instance, _instance);
++
++   if (instance->dispatch_table.DestroySurfaceKHR)
++      instance->dispatch_table.DestroySurfaceKHR(instance->dispatch_handle,
++                                                 surface, pAllocator);
++}
++#endif
+diff --git a/src/vulkan/wrapper/wrapper_physical_device.c b/src/vulkan/wrapper/wrapper_physical_device.c
+index b4b6be1..ef0d77f 100644
+--- a/src/vulkan/wrapper/wrapper_physical_device.c
++++ b/src/vulkan/wrapper/wrapper_physical_device.c
+@@ -56,7 +56,11 @@ wrapper_setup_device_extensions(struct wrapper_physical_device *pdevice) {
+    if (result != VK_SUCCESS)
+       return result;
+ 
++#ifdef VK_USE_PLATFORM_ANDROID_KHR
++   memset(exts, 0, sizeof(*exts));
++#else
+    *exts = wrapper_device_extensions;
++#endif
+ 
+    for (int i = 0; i < pdevice_extension_count; i++) {
+       int idx;
+@@ -209,6 +213,13 @@ VkResult enumerate_physical_device(struct vk_instance *_instance)
+       }
+       supported_features->swapchainMaintenance1 = true;
+       supported_features->imageCompressionControlSwapchain = false;
++#ifdef VK_USE_PLATFORM_ANDROID_KHR
++      /* Presentation is the system loader's: keep what it really has. */
++      supported_features->presentId = pdevice->base_supported_features.presentId;
++      supported_features->presentWait = pdevice->base_supported_features.presentWait;
++      supported_features->swapchainMaintenance1 =
++         pdevice->base_supported_features.swapchainMaintenance1;
++#endif
+       
+       result = wsi_device_init(&pdevice->wsi_device,
+                                wrapper_physical_device_to_handle(pdevice),
