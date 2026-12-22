@@ -1,8 +1,16 @@
 diff --git a/src/vulkan/wrapper/wrapper_device.c b/src/vulkan/wrapper/wrapper_device.c
-index b1a9c4c018a..db350fe9e0c 100644
+index b1a9c4c018a..84704ea03c9 100644
 --- a/src/vulkan/wrapper/wrapper_device.c
 +++ b/src/vulkan/wrapper/wrapper_device.c
-@@ -82,8 +82,10 @@ wrapper_filter_enabled_extensions(const struct wrapper_device *device,
+@@ -15,6 +15,7 @@
+ #include "vk_util.h"
+ #include "util/list.h"
+ #include "util/simple_mtx.h"
++#include "util/u_atomic.h"
+ 
+ const struct vk_device_extension_table wrapper_device_extensions =
+ {
+@@ -82,8 +83,10 @@ wrapper_filter_enabled_extensions(const struct wrapper_device *device,
        if (!device->physical->base_supported_extensions.extensions[idx])
           continue;
  
@@ -13,7 +21,7 @@ index b1a9c4c018a..db350fe9e0c 100644
  
        if (wrapper_filter_extensions.extensions[idx])
           continue;
-@@ -113,7 +115,9 @@ wrapper_append_required_extensions(const struct vk_device *device,
+@@ -113,7 +116,9 @@ wrapper_append_required_extensions(const struct vk_device *device,
     REQUIRED_EXTENSION(KHR_maintenance1)
     REQUIRED_EXTENSION(KHR_maintenance2)
     REQUIRED_EXTENSION(KHR_image_format_list)
@@ -23,7 +31,7 @@ index b1a9c4c018a..db350fe9e0c 100644
     REQUIRED_EXTENSION(KHR_timeline_semaphore);
     REQUIRED_EXTENSION(EXT_external_memory_host);
     REQUIRED_EXTENSION(EXT_external_memory_dma_buf);
-@@ -277,8 +281,10 @@ wrapper_CreateDevice(VkPhysicalDevice physicalDevice,
+@@ -277,8 +282,10 @@ wrapper_CreateDevice(VkPhysicalDevice physicalDevice,
  
     vk_device_dispatch_table_from_entrypoints(
        &dispatch_table, &wrapper_device_entrypoints, true);
@@ -34,6 +42,60 @@ index b1a9c4c018a..db350fe9e0c 100644
     vk_device_dispatch_table_from_entrypoints(
        &dispatch_table, &wrapper_device_trampolines, false);
  
+@@ -1174,3 +1181,53 @@ wrapper_GetPrivateData(VkDevice _device, VkObjectType objectType,
+    return device->dispatch_table.GetPrivateData(device->dispatch_handle,
+       objectType, object_handle, privateDataSlot, pData);
+ }
++
++#ifdef VK_USE_PLATFORM_ANDROID_KHR
++/* Presentation is passed through; these only report to stderr (Wine's log) whether
++ * frames reach the screen: the swapchain, the first frames and then every 600th. */
++VKAPI_ATTR VkResult VKAPI_CALL
++wrapper_CreateSwapchainKHR(VkDevice _device,
++                           const VkSwapchainCreateInfoKHR *pCreateInfo,
++                           const VkAllocationCallbacks *pAllocator,
++                           VkSwapchainKHR *pSwapchain)
++{
++   VK_FROM_HANDLE(wrapper_device, device, _device);
++   VkResult result = device->dispatch_table.CreateSwapchainKHR(
++      device->dispatch_handle, pCreateInfo, pAllocator, pSwapchain);
++   fprintf(stderr, "wrapper: swapchain %ux%u format %d present mode %d images %u returned %d\n",
++           pCreateInfo->imageExtent.width, pCreateInfo->imageExtent.height,
++           pCreateInfo->imageFormat, pCreateInfo->presentMode,
++           pCreateInfo->minImageCount, result);
++   return result;
++}
++
++VKAPI_ATTR VkResult VKAPI_CALL
++wrapper_AcquireNextImageKHR(VkDevice _device, VkSwapchainKHR swapchain, uint64_t timeout,
++                            VkSemaphore semaphore, VkFence fence, uint32_t *pImageIndex)
++{
++   VK_FROM_HANDLE(wrapper_device, device, _device);
++   static unsigned count;
++   const unsigned n = p_atomic_inc_return(&count);
++   const bool report = n <= 5;
++   if (report)
++      fprintf(stderr, "wrapper: acquire %u waiting\n", n);
++   VkResult result = device->dispatch_table.AcquireNextImageKHR(
++      device->dispatch_handle, swapchain, timeout, semaphore, fence, pImageIndex);
++   if (report || result < 0)
++      fprintf(stderr, "wrapper: acquire %u returned %d\n", n, result);
++   return result;
++}
++
++VKAPI_ATTR VkResult VKAPI_CALL
++wrapper_QueuePresentKHR(VkQueue _queue, const VkPresentInfoKHR *pPresentInfo)
++{
++   VK_FROM_HANDLE(wrapper_queue, queue, _queue);
++   static unsigned count;
++   const unsigned n = p_atomic_inc_return(&count);
++   VkResult result = queue->device->dispatch_table.QueuePresentKHR(
++      queue->dispatch_handle, pPresentInfo);
++   if (n <= 5 || n % 600 == 0 || result < 0)
++      fprintf(stderr, "wrapper: present %u returned %d\n", n, result);
++   return result;
++}
++#endif
 diff --git a/src/vulkan/wrapper/wrapper_instance.c b/src/vulkan/wrapper/wrapper_instance.c
 index cf6838f5b78..c5b897fa06e 100644
 --- a/src/vulkan/wrapper/wrapper_instance.c
