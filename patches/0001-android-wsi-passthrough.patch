@@ -1,5 +1,5 @@
 diff --git a/src/vulkan/wrapper/wrapper_device.c b/src/vulkan/wrapper/wrapper_device.c
-index b1a9c4c..db350fe 100644
+index b1a9c4c018a..db350fe9e0c 100644
 --- a/src/vulkan/wrapper/wrapper_device.c
 +++ b/src/vulkan/wrapper/wrapper_device.c
 @@ -82,8 +82,10 @@ wrapper_filter_enabled_extensions(const struct wrapper_device *device,
@@ -35,7 +35,7 @@ index b1a9c4c..db350fe 100644
        &dispatch_table, &wrapper_device_trampolines, false);
  
 diff --git a/src/vulkan/wrapper/wrapper_instance.c b/src/vulkan/wrapper/wrapper_instance.c
-index cf6838f..c5b897f 100644
+index cf6838f5b78..c5b897fa06e 100644
 --- a/src/vulkan/wrapper/wrapper_instance.c
 +++ b/src/vulkan/wrapper/wrapper_instance.c
 @@ -175,7 +175,12 @@ static VkResult wrapper_vulkan_init()
@@ -122,7 +122,7 @@ index cf6838f..c5b897f 100644
 +}
 +#endif
 diff --git a/src/vulkan/wrapper/wrapper_physical_device.c b/src/vulkan/wrapper/wrapper_physical_device.c
-index b4b6be1..ef0d77f 100644
+index b4b6be18cc1..423cf7472ff 100644
 --- a/src/vulkan/wrapper/wrapper_physical_device.c
 +++ b/src/vulkan/wrapper/wrapper_physical_device.c
 @@ -56,7 +56,11 @@ wrapper_setup_device_extensions(struct wrapper_physical_device *pdevice) {
@@ -137,7 +137,20 @@ index b4b6be1..ef0d77f 100644
  
     for (int i = 0; i < pdevice_extension_count; i++) {
        int idx;
-@@ -209,6 +213,13 @@ VkResult enumerate_physical_device(struct vk_instance *_instance)
+@@ -146,8 +150,12 @@ VkResult enumerate_physical_device(struct vk_instance *_instance)
+       struct vk_physical_device_dispatch_table dispatch_table;
+       vk_physical_device_dispatch_table_from_entrypoints(
+          &dispatch_table, &wrapper_physical_device_entrypoints, true);
++#ifndef VK_USE_PLATFORM_ANDROID_KHR
++      /* Mesa's WSI has no Android platform: the surface queries must reach the
++       * system loader through the trampolines below. */
+       vk_physical_device_dispatch_table_from_entrypoints(
+          &dispatch_table, &wsi_physical_device_entrypoints, false);
++#endif
+       vk_physical_device_dispatch_table_from_entrypoints(
+          &dispatch_table, &wrapper_physical_device_trampolines, false);
+ 
+@@ -209,6 +217,13 @@ VkResult enumerate_physical_device(struct vk_instance *_instance)
        }
        supported_features->swapchainMaintenance1 = true;
        supported_features->imageCompressionControlSwapchain = false;
