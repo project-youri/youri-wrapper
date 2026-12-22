@@ -1,5 +1,5 @@
 diff --git a/src/vulkan/wrapper/wrapper_device.c b/src/vulkan/wrapper/wrapper_device.c
-index b1a9c4c018a..84704ea03c9 100644
+index b1a9c4c018a..fdde54a14a1 100644
 --- a/src/vulkan/wrapper/wrapper_device.c
 +++ b/src/vulkan/wrapper/wrapper_device.c
 @@ -15,6 +15,7 @@
@@ -42,7 +42,7 @@ index b1a9c4c018a..84704ea03c9 100644
     vk_device_dispatch_table_from_entrypoints(
        &dispatch_table, &wrapper_device_trampolines, false);
  
-@@ -1174,3 +1181,53 @@ wrapper_GetPrivateData(VkDevice _device, VkObjectType objectType,
+@@ -1174,3 +1181,62 @@ wrapper_GetPrivateData(VkDevice _device, VkObjectType objectType,
     return device->dispatch_table.GetPrivateData(device->dispatch_handle,
        objectType, object_handle, privateDataSlot, pData);
  }
@@ -80,7 +80,7 @@ index b1a9c4c018a..84704ea03c9 100644
 +      device->dispatch_handle, swapchain, timeout, semaphore, fence, pImageIndex);
 +   if (report || result < 0)
 +      fprintf(stderr, "wrapper: acquire %u returned %d\n", n, result);
-+   return result;
++   return result == VK_SUBOPTIMAL_KHR ? VK_SUCCESS : result;
 +}
 +
 +VKAPI_ATTR VkResult VKAPI_CALL
@@ -93,7 +93,16 @@ index b1a9c4c018a..84704ea03c9 100644
 +      queue->dispatch_handle, pPresentInfo);
 +   if (n <= 5 || n % 600 == 0 || result < 0)
 +      fprintf(stderr, "wrapper: present %u returned %d\n", n, result);
-+   return result;
++   /* A landscape game on a portrait panel presents unrotated (the system rotates
++    * it), which Android answers with SUBOPTIMAL on every frame. DXVK would then
++    * rebuild the swapchain each time. A real resize still reports OUT_OF_DATE. */
++   if (pPresentInfo->pResults) {
++      for (uint32_t i = 0; i < pPresentInfo->swapchainCount; i++) {
++         if (pPresentInfo->pResults[i] == VK_SUBOPTIMAL_KHR)
++            pPresentInfo->pResults[i] = VK_SUCCESS;
++      }
++   }
++   return result == VK_SUBOPTIMAL_KHR ? VK_SUCCESS : result;
 +}
 +#endif
 diff --git a/src/vulkan/wrapper/wrapper_instance.c b/src/vulkan/wrapper/wrapper_instance.c
