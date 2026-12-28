@@ -1,0 +1,2 @@
+# Our patches for the GameNative wrapper (see ../series for the format; paths are relative to this folder).
+0001-android-wsi-passthrough.patch

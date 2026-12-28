@@ -7,14 +7,23 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$HERE"
-WORK="${WORK:-$ROOT/build/wrapper}"
+# VARIANT=default builds the pin in UPSTREAM with patches/; any other name uses UPSTREAM.<name> with
+# patches/<name>/ and produces youri-wrapper-<name>.zip.
+VARIANT="${VARIANT:-default}"
+if [ "$VARIANT" = default ]; then
+  PIN="$ROOT/UPSTREAM"; PATCHES="$HERE/patches"
+else
+  PIN="$ROOT/UPSTREAM.$VARIANT"; PATCHES="$HERE/patches/$VARIANT"
+fi
+[ -f "$PIN" ] || { echo "wrapper: unknown variant $VARIANT" >&2; exit 1; }
+WORK="${WORK:-$ROOT/build/wrapper-$VARIANT}"
 OUT="${OUT:-$ROOT/out}"
 
 : "${ANDROID_NDK_HOME:?set ANDROID_NDK_HOME}"
 
 # The pinned upstream comes from UPSTREAM; WRAPPER_REPO / WRAPPER_REF override it for a test build.
-REPO="${WRAPPER_REPO:-$(grep -E '^repo=' "$ROOT/UPSTREAM" | cut -d= -f2-)}"
-REF="${WRAPPER_REF:-$(grep -E '^ref=' "$ROOT/UPSTREAM" | cut -d= -f2-)}"
+REPO="${WRAPPER_REPO:-$(grep -E '^repo=' "$PIN" | cut -d= -f2-)}"
+REF="${WRAPPER_REF:-$(grep -E '^ref=' "$PIN" | cut -d= -f2-)}"
 OWNER="${REPO%%/*}"
 
 rm -rf "$WORK"; mkdir -p "$WORK" "$OUT"
@@ -23,7 +32,7 @@ git -C "$WORK/src" checkout --quiet "$REF"
 FULL_REF="$(git -C "$WORK/src" rev-parse HEAD)"
 
 # Our patch series on top of the pinned upstream (see patches/series).
-bash "$ROOT/scripts/apply_patches.sh" "$WORK/src" "$HERE/patches"
+bash "$ROOT/scripts/apply_patches.sh" "$WORK/src" "$PATCHES"
 
 # Fetch shims from a fixed commit because the former wrapper-bionic repository is unavailable.
 SHIMS_ZIP="$WORK/shims.zip"
@@ -153,6 +162,6 @@ cp "$WORK/src/LICENSE" "$WORK/pkg/LICENSE.txt" 2>/dev/null || true
 
 ( cd "$WORK/pkg" && zip -qr "$WORK/wrapper-raw.zip" . )
 
-python3 "$ROOT/scripts/finish_build.py" finish --driver wrapper --zip "$WORK/wrapper-raw.zip" \
+python3 "$ROOT/scripts/finish_build.py" finish --driver wrapper --variant "$VARIANT" --zip "$WORK/wrapper-raw.zip" \
   --upstream "${REPO}@${FULL_REF}" --upstream-version "${FULL_REF:0:7}" \
-  --patch-dir "$HERE/patches" --out "$OUT"
+  --patch-dir "$PATCHES" --out "$OUT"

@@ -3,7 +3,7 @@ name: Build wrapper
 on:
   push:
     branches: [main]
-    paths: ["UPSTREAM", "build.sh", "appns/**", "patches/**", "scripts/**"]
+    paths: ["UPSTREAM*", "build.sh", "appns/**", "patches/**", "scripts/**"]
   workflow_dispatch:
     inputs:
       publish:
@@ -37,6 +37,14 @@ jobs:
         env:
           ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
         run: bash build.sh
+      # The extra variant must never block the default wrapper.
+      - name: Build GameNative variant
+        id: gamenative
+        continue-on-error: true
+        env:
+          ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+          VARIANT: gamenative
+        run: bash build.sh
       - uses: actions/upload-artifact@v4
         with:
           name: youri-wrapper
@@ -47,4 +55,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release view nightly >/dev/null 2>&1 || gh release create nightly --title nightly --notes "Latest build of the wrapper."
-          gh release upload nightly out/youri-wrapper.zip out/youri-wrapper.build.json --clobber
+          gh release upload nightly out/youri-wrapper*.zip out/youri-wrapper*.build.json --clobber
+      - name: Report a failed variant
+        if: steps.gamenative.outcome == 'failure'
+        run: echo "::error::GameNative wrapper did not build; only the default wrapper was published"; exit 1

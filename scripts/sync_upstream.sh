@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Move the UPSTREAM pin to the newest commit of the tracked branch.
+# Move a pin file (default UPSTREAM) to the newest commit of its tracked branch.
 # Prints "changed <old> <new>" or "unchanged <ref>". Needs gh.
 set -euo pipefail
 
-FILE="$(cd "$(dirname "$0")/.." && pwd)/UPSTREAM"
+FILE="$(cd "$(dirname "$0")/.." && pwd)/${1:-UPSTREAM}"
 repo="$(grep -E '^repo=' "$FILE" | cut -d= -f2-)"
 branch="$(grep -E '^branch=' "$FILE" | cut -d= -f2-)"
 old="$(grep -E '^ref=' "$FILE" | cut -d= -f2-)"
