@@ -112,7 +112,9 @@ fi
 
 mkdir -p "$WORK/pkg"
 # libvulkan_wrapper.so links libadrenotools.so (and its hook libraries), so they ship next to it.
-find "$WORK/build/subprojects/adrenotools" -name '*.so' -exec cp {} "$WORK/pkg/" \;
+# The subproject folder is named differently by the two upstreams.
+find "$WORK/build/subprojects" -name '*.so' -path '*adrenotools*' -exec cp {} "$WORK/pkg/" \;
+[ -f "$WORK/pkg/libadrenotools.so" ] || { echo "wrapper: libadrenotools.so was not built" >&2; exit 1; }
 # The adrenotools meson build leaves its hook libraries out, but the loader asks for libhook_impl.so and
 # libmain_hook.so (and the optional redirect/alloc hooks) next to the wrapper: build them from the same checkout.
 HOOKSRC="$(find "$WORK/src/subprojects" -path '*src/hook/hook_impl.cpp' -print -quit | xargs -r dirname)"
