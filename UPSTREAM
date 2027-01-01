@@ -1,4 +1,4 @@
 repo=Pipetto-crypto/mesa
 branch=wrapper-25
-ref=4d3d520
+ref=c268773
 license=Mesa (MIT per file); each wrapper file keeps its own notice
