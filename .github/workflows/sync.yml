@@ -1,6 +1,6 @@
 name: Daily update
 
-# Daily: moves the pins to the newest commit of their branches and starts a build.
+# Daily: moves the pin to the newest commit of its branch and starts a build.
 # If upstream has nothing new, nothing is committed and nothing is built.
 on:
   schedule:
@@ -20,13 +20,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          changed=0
-          for pin in UPSTREAM UPSTREAM.gamenative; do
-            out="$(bash scripts/sync_upstream.sh "$pin")"
-            echo "$pin: $out"
-            case "$out" in changed*) changed=1 ;; esac
-          done
-          if [ "$changed" = 0 ]; then echo "Nothing new upstream; no update."; exit 0; fi
+          out="$(bash scripts/sync_upstream.sh)"
+          echo "$out"
+          case "$out" in changed*) ;; *) echo "Nothing new upstream; no update."; exit 0 ;; esac
           git config user.name "github-actions"
           git config user.email "actions@users.noreply.github.com"
           git commit -am "sync: move upstream pin"

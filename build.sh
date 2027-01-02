@@ -7,16 +7,8 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$HERE"
-# VARIANT=default builds the pin in UPSTREAM with patches/; any other name uses UPSTREAM.<name> with
-# patches/<name>/ and produces youri-wrapper-<name>.zip.
-VARIANT="${VARIANT:-default}"
-if [ "$VARIANT" = default ]; then
-  PIN="$ROOT/UPSTREAM"; PATCHES="$HERE/patches"
-else
-  PIN="$ROOT/UPSTREAM.$VARIANT"; PATCHES="$HERE/patches/$VARIANT"
-fi
-[ -f "$PIN" ] || { echo "wrapper: unknown variant $VARIANT" >&2; exit 1; }
-WORK="${WORK:-$ROOT/build/wrapper-$VARIANT}"
+PIN="$ROOT/UPSTREAM"; PATCHES="$HERE/patches"
+WORK="${WORK:-$ROOT/build/wrapper}"
 OUT="${OUT:-$ROOT/out}"
 
 : "${ANDROID_NDK_HOME:?set ANDROID_NDK_HOME}"
@@ -112,7 +104,7 @@ fi
 
 mkdir -p "$WORK/pkg"
 # libvulkan_wrapper.so links libadrenotools.so (and its hook libraries), so they ship next to it.
-# The subproject folder is named differently by the two upstreams.
+# The subproject folder has had more than one name upstream.
 find "$WORK/build/subprojects" -name '*.so' -path '*adrenotools*' -exec cp {} "$WORK/pkg/" \;
 [ -f "$WORK/pkg/libadrenotools.so" ] || { echo "wrapper: libadrenotools.so was not built" >&2; exit 1; }
 # The adrenotools meson build leaves its hook libraries out, but the loader asks for libhook_impl.so and
@@ -164,6 +156,6 @@ cp "$WORK/src/LICENSE" "$WORK/pkg/LICENSE.txt" 2>/dev/null || true
 
 ( cd "$WORK/pkg" && zip -qr "$WORK/wrapper-raw.zip" . )
 
-python3 "$ROOT/scripts/finish_build.py" finish --driver wrapper --variant "$VARIANT" --zip "$WORK/wrapper-raw.zip" \
+python3 "$ROOT/scripts/finish_build.py" finish --driver wrapper --zip "$WORK/wrapper-raw.zip" \
   --upstream "${REPO}@${FULL_REF}" --upstream-version "${FULL_REF:0:7}" \
   --patch-dir "$PATCHES" --out "$OUT"

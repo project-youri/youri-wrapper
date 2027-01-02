@@ -1,8 +1,8 @@
 diff --git a/src/vulkan/wrapper/wrapper_device.c b/src/vulkan/wrapper/wrapper_device.c
-index b1a9c4c018a..fdde54a14a1 100644
+index c5aebc0f50e..85aff4e8d92 100644
 --- a/src/vulkan/wrapper/wrapper_device.c
 +++ b/src/vulkan/wrapper/wrapper_device.c
-@@ -15,6 +15,7 @@
+@@ -23,6 +23,7 @@
  #include "vk_util.h"
  #include "util/list.h"
  #include "util/simple_mtx.h"
@@ -10,7 +10,7 @@ index b1a9c4c018a..fdde54a14a1 100644
  
  const struct vk_device_extension_table wrapper_device_extensions =
  {
-@@ -82,8 +83,10 @@ wrapper_filter_enabled_extensions(const struct wrapper_device *device,
+@@ -96,8 +97,10 @@ wrapper_filter_enabled_extensions(const struct wrapper_device *device,
        if (!device->physical->base_supported_extensions.extensions[idx])
           continue;
  
@@ -21,7 +21,7 @@ index b1a9c4c018a..fdde54a14a1 100644
  
        if (wrapper_filter_extensions.extensions[idx])
           continue;
-@@ -113,7 +116,9 @@ wrapper_append_required_extensions(const struct vk_device *device,
+@@ -165,7 +168,9 @@ wrapper_append_required_extensions(const struct wrapper_device *device,
     REQUIRED_EXTENSION(KHR_maintenance1)
     REQUIRED_EXTENSION(KHR_maintenance2)
     REQUIRED_EXTENSION(KHR_image_format_list)
@@ -29,9 +29,9 @@ index b1a9c4c018a..fdde54a14a1 100644
     REQUIRED_EXTENSION(KHR_swapchain);
 +#endif
     REQUIRED_EXTENSION(KHR_timeline_semaphore);
-    REQUIRED_EXTENSION(EXT_external_memory_host);
-    REQUIRED_EXTENSION(EXT_external_memory_dma_buf);
-@@ -277,8 +282,10 @@ wrapper_CreateDevice(VkPhysicalDevice physicalDevice,
+    /* Vulkan 1.3 promotes these extensions to core.  The wrapper advertises
+     * 1.3, but the 1.1 Tegra ICD still requires the EXT names to be enabled
+@@ -1863,8 +1868,10 @@ wrapper_CreateDevice(VkPhysicalDevice physicalDevice,
  
     vk_device_dispatch_table_from_entrypoints(
        &dispatch_table, &wrapper_device_entrypoints, true);
@@ -42,9 +42,9 @@ index b1a9c4c018a..fdde54a14a1 100644
     vk_device_dispatch_table_from_entrypoints(
        &dispatch_table, &wrapper_device_trampolines, false);
  
-@@ -1174,3 +1181,62 @@ wrapper_GetPrivateData(VkDevice _device, VkObjectType objectType,
-    return device->dispatch_table.GetPrivateData(device->dispatch_handle,
-       objectType, object_handle, privateDataSlot, pData);
+@@ -8217,3 +8224,62 @@ wrapper_CreateGraphicsPipelines(VkDevice _device, VkPipelineCache pipelineCache,
+                                    offsetof(VkGraphicsPipelineCreateInfo, layout), pPipelines);
+    return r;
  }
 +
 +#ifdef VK_USE_PLATFORM_ANDROID_KHR
@@ -106,10 +106,10 @@ index b1a9c4c018a..fdde54a14a1 100644
 +}
 +#endif
 diff --git a/src/vulkan/wrapper/wrapper_instance.c b/src/vulkan/wrapper/wrapper_instance.c
-index cf6838f5b78..c5b897fa06e 100644
+index ae7311c1b36..f7fcee9ff8c 100644
 --- a/src/vulkan/wrapper/wrapper_instance.c
 +++ b/src/vulkan/wrapper/wrapper_instance.c
-@@ -175,7 +175,12 @@ static VkResult wrapper_vulkan_init()
+@@ -196,7 +196,12 @@ static VkResult wrapper_vulkan_init()
     if (!supported_instance_extensions)
        return VK_ERROR_OUT_OF_HOST_MEMORY;
  
@@ -122,7 +122,7 @@ index cf6838f5b78..c5b897fa06e 100644
  
     for(int i = 0; i < prop_count; i++) {
        int idx;
-@@ -230,7 +235,8 @@ set_wrapper_required_extensions(const struct vk_instance *instance,
+@@ -251,7 +256,8 @@ set_wrapper_required_extensions(const struct vk_instance *instance,
     uint32_t count = *enable_extension_count;
  #define REQUIRED_EXTENSION(name) \
     assert (count < VK_INSTANCE_EXTENSION_COUNT); \
@@ -132,7 +132,7 @@ index cf6838f5b78..c5b897fa06e 100644
        enable_extensions[count++] = "VK_" #name; \
     }
     REQUIRED_EXTENSION(KHR_get_physical_device_properties2);
-@@ -266,8 +272,10 @@ wrapper_CreateInstance(const VkInstanceCreateInfo *pCreateInfo,
+@@ -287,8 +293,10 @@ wrapper_CreateInstance(const VkInstanceCreateInfo *pCreateInfo,
  
     vk_instance_dispatch_table_from_entrypoints(
        &dispatch_table, &wrapper_instance_entrypoints, true);
@@ -143,7 +143,7 @@ index cf6838f5b78..c5b897fa06e 100644
  
     result = vk_instance_init(&instance->vk, supported_instance_extensions,
                               &dispatch_table, pCreateInfo,
-@@ -282,9 +290,11 @@ wrapper_CreateInstance(const VkInstanceCreateInfo *pCreateInfo,
+@@ -303,9 +311,11 @@ wrapper_CreateInstance(const VkInstanceCreateInfo *pCreateInfo,
     instance->vk.physical_devices.enumerate = enumerate_physical_device;
     instance->vk.physical_devices.destroy = destroy_physical_device;
  
@@ -156,7 +156,7 @@ index cf6838f5b78..c5b897fa06e 100644
  
        if (!instance->vk.enabled_extensions.extensions[idx])
           continue;
-@@ -400,3 +410,35 @@ vk_icdGetInstanceProcAddr(VkInstance instance,
+@@ -455,3 +465,35 @@ vk_icdGetInstanceProcAddr(VkInstance instance,
  {
     return wrapper_GetInstanceProcAddr(instance, pName);
  }
@@ -193,10 +193,10 @@ index cf6838f5b78..c5b897fa06e 100644
 +}
 +#endif
 diff --git a/src/vulkan/wrapper/wrapper_physical_device.c b/src/vulkan/wrapper/wrapper_physical_device.c
-index b4b6be18cc1..423cf7472ff 100644
+index 6802dfd0014..b40c44ffa97 100644
 --- a/src/vulkan/wrapper/wrapper_physical_device.c
 +++ b/src/vulkan/wrapper/wrapper_physical_device.c
-@@ -56,7 +56,11 @@ wrapper_setup_device_extensions(struct wrapper_physical_device *pdevice) {
+@@ -126,7 +126,11 @@ wrapper_setup_device_extensions(struct wrapper_physical_device *pdevice) {
     if (result != VK_SUCCESS)
        return result;
  
@@ -208,7 +208,7 @@ index b4b6be18cc1..423cf7472ff 100644
  
     for (int i = 0; i < pdevice_extension_count; i++) {
        int idx;
-@@ -146,8 +150,12 @@ VkResult enumerate_physical_device(struct vk_instance *_instance)
+@@ -291,8 +295,12 @@ VkResult enumerate_physical_device(struct vk_instance *_instance)
        struct vk_physical_device_dispatch_table dispatch_table;
        vk_physical_device_dispatch_table_from_entrypoints(
           &dispatch_table, &wrapper_physical_device_entrypoints, true);
@@ -221,7 +221,7 @@ index b4b6be18cc1..423cf7472ff 100644
        vk_physical_device_dispatch_table_from_entrypoints(
           &dispatch_table, &wrapper_physical_device_trampolines, false);
  
-@@ -209,6 +217,13 @@ VkResult enumerate_physical_device(struct vk_instance *_instance)
+@@ -367,6 +375,13 @@ VkResult enumerate_physical_device(struct vk_instance *_instance)
        }
        supported_features->swapchainMaintenance1 = true;
        supported_features->imageCompressionControlSwapchain = false;

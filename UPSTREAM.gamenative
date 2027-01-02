@@ -1,4 +1,0 @@
-repo=GameNative/mesa
-branch=wrapper-25
-ref=d0b2fa4
-license=Mesa (MIT per file); each wrapper file keeps its own notice
