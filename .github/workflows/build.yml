@@ -3,13 +3,13 @@ name: Build wrapper
 on:
   push:
     branches: [main]
-    paths: ["UPSTREAM*", "build.sh", "appns/**", "patches/**", "scripts/**"]
+    paths: [".github/workflows/build.yml", "UPSTREAM*", "build.sh", "appns/**", "patches/**", "scripts/**"]
   workflow_dispatch:
     inputs:
       publish:
         description: Publish to the nightly release (true or false)
         required: false
-        default: "false"
+        default: "true"
 
 permissions:
   contents: write
